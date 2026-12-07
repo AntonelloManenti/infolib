@@ -6,7 +6,7 @@
 [![PyPI](https://img.shields.io/pypi/v/infolib)](https://pypi.org/project/infolib/)
 ![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AntonelloManenti/infolib/blob/main/demo_infolib.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1Ycqt3LSfAa1Vbgifbpu0ukatGLww3i2K?usp=sharing)
 
 ## Installation
 
@@ -60,7 +60,7 @@ info(test)
 
 ## Interactive Demo (Google Colab)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AntonelloManenti/infolib/blob/main/demo_infolib.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1Ycqt3LSfAa1Vbgifbpu0ukatGLww3i2K?usp=sharing)
 
 You can also open or download [demo_infolib.ipynb](demo_infolib.ipynb) directly from this repository.
 
