@@ -1,12 +1,16 @@
 # infolib
 #### _Simple and complete statistical overview for a pandas DataFrame_
-![PyPI - Status](https://img.shields.io/pypi/status/infolib) ![Python Versions](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue) ![PyPI](https://img.shields.io/pypi/v/infolib)
+
+[![CI](https://github.com/AntonelloManenti/infolib/actions/workflows/ci.yml/badge.svg)](https://github.com/AntonelloManenti/infolib/actions/workflows/ci.yml)
+![Status](https://img.shields.io/badge/status-Production%2FStable-brightgreen)
+[![PyPI](https://img.shields.io/pypi/v/infolib)](https://pypi.org/project/infolib/)
+![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AntonelloManenti/infolib/blob/main/demo_infolib.ipynb)
 
 ## Installation
 
 Install from [PyPI](https://pypi.org/project/infolib/):
-
-[![PyPI](https://img.shields.io/badge/PyPi-repository?style=flat&logo=pypi&logoColor=white&labelColor=blue&color=gray)](https://pypi.org/project/infolib/)
 
 ```sh
 pip install infolib
@@ -54,8 +58,11 @@ info(test)
 
 ![Infolib output](https://raw.githubusercontent.com/AntonelloManenti/infolib/main/tests/output_infolib.PNG)
 
-#### Demo
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1KTI7CwP_E7IJod_WiD0PT31MaRBdhiki?usp=sharing)
+## Interactive Demo (Google Colab)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AntonelloManenti/infolib/blob/main/demo_infolib.ipynb)
+
+You can also open or download [demo_infolib.ipynb](demo_infolib.ipynb) directly from this repository.
 
 ## Running Tests
 
@@ -64,8 +71,10 @@ python -m unittest discover -s tests -v
 ```
 
 ## License
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
 
 ## Contacts
+
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-gray?style=flat&logo=linkedin&labelColor=blue)](https://www.linkedin.com/in/antonello-manenti/)
 [![Gmail](https://img.shields.io/badge/Gmail-D14836?style=flat&logo=gmail&logoColor=white&labelColor=red&color=gray)](mailto:antonellomanenti@gmail.com)

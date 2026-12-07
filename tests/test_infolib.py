@@ -261,7 +261,7 @@ class TestInfolib(unittest.TestCase):
         self.assertEqual(_convert_size(1024**12), f"{round((1024**12) / (1024**8), 2)} YB")
 
     def test_version_exposed(self):
-        self.assertEqual(infolib.__version__, "0.3.0")
+        self.assertEqual(infolib.__version__, "1.0.0")
 
 
 if __name__ == "__main__":
