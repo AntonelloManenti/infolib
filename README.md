@@ -26,8 +26,8 @@ from infolib import info
 info(df)
 ```
 
-`info(dataframe, *, sample_size=3, display=True, return_tables=False)` expects a `pandas.DataFrame`.
-In Jupyter/Colab it renders HTML tables side by side; in standard Python terminals it prints formatted text tables. Pass `return_tables=True` to get the computed overview, feature, and sample DataFrames back as a dictionary.
+`info(dataframe, *, sample_size=3, max_colwidth=50, display=True, return_tables=False)` expects a `pandas.DataFrame`.
+In Jupyter/Colab it renders HTML tables side by side inside overflow-safe containers; in standard Python terminals it prints formatted text tables. Long cell values (such as nested lists, dicts, or long strings) are truncated to `max_colwidth` characters by default (pass `max_colwidth=None` for unlimited width). Pass `return_tables=True` to get the computed overview, feature, and sample DataFrames back as a dictionary.
 
 ## Example
 

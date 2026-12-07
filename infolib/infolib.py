@@ -47,35 +47,91 @@ def _in_notebook() -> bool:
     )
 
 
-def _render_html(sections: Sequence[tuple[str, pd.DataFrame]]) -> str:
+def _truncate_value(value: Any, max_colwidth: int) -> Any:
+    if value is None or isinstance(value, (int, float, bool)):
+        return value
+    if not isinstance(value, (list, dict, tuple, set)):
+        try:
+            if pd.isna(value):
+                return value
+        except (TypeError, ValueError):
+            pass
+    text = str(value)
+    if len(text) <= max_colwidth:
+        return value
+    keep = max(max_colwidth - 3, 1)
+    return text[:keep] + "..."
+
+
+def _truncate_df(df: pd.DataFrame, max_colwidth: int | None) -> pd.DataFrame:
+    if max_colwidth is None or df.empty:
+        return df
+
+    cols: list[pd.Series] = []
+    changed = False
+    for pos in range(df.shape[1]):
+        series = df.iloc[:, pos]
+        if _is_numeric_series(series) or pd.api.types.is_bool_dtype(series):
+            cols.append(series)
+            continue
+        values = series.tolist()
+        truncated = [_truncate_value(v, max_colwidth) for v in values]
+        if any(t is not orig for orig, t in zip(values, truncated)):
+            cols.append(
+                pd.Series(truncated, index=df.index, name=series.name, dtype="object")
+            )
+            changed = True
+        else:
+            cols.append(series)
+
+    if not changed:
+        return df
+
+    result = pd.concat(cols, axis=1)
+    result.columns = df.columns
+    result.index = df.index
+    return result
+
+
+def _render_html(
+    sections: Sequence[tuple[str, pd.DataFrame]],
+    *,
+    max_colwidth: int | None = 50,
+) -> str:
     blocks: list[str] = []
-    with pd.option_context("display.max_rows", 999, "display.max_colwidth", None):
+    with pd.option_context("display.max_rows", 999, "display.max_colwidth", max_colwidth):
         for title, df in sections:
             safe_title = html.escape(str(title))
+            display_df = _truncate_df(df, max_colwidth)
             blocks.append(
-                '<div style="display:inline-block; vertical-align:top; margin:0 16px 16px 0;">'
-                f"<h3>{safe_title}</h3>"
-                f"{df.to_html()}"
+                '<div style="flex:0 1 auto; max-width:100%; overflow-x:auto; box-sizing:border-box;">'
+                f'<h3 style="margin:0 0 8px 0;">{safe_title}</h3>'
+                f"{display_df.to_html()}"
                 "</div>"
             )
     return (
-        '<div style="display:flex; flex-wrap:wrap; align-items:flex-start;">'
+        '<div style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:16px;">'
         + "".join(blocks)
         + "</div>"
     )
 
 
-def _display_tables(sections: Sequence[tuple[str, pd.DataFrame]]) -> None:
+def _display_tables(
+    sections: Sequence[tuple[str, pd.DataFrame]],
+    *,
+    max_colwidth: int | None = 50,
+) -> None:
     if _in_notebook():
         from IPython.display import display_html
 
-        display_html(_render_html(sections), raw=True)
+        display_html(_render_html(sections, max_colwidth=max_colwidth), raw=True)
         return
 
-    with pd.option_context("display.max_rows", 999, "display.max_colwidth", None):
+    with pd.option_context("display.max_rows", 999, "display.max_colwidth", max_colwidth):
         for title, df in sections:
+            display_df = _truncate_df(df, max_colwidth)
             print(f"\n{title}")
-            print(df.to_string())
+            print(display_df.to_string())
 
 
 def _build_overview(dataframe: pd.DataFrame) -> pd.DataFrame:
@@ -213,6 +269,7 @@ def info(
     dataframe: pd.DataFrame,
     *,
     sample_size: int = 3,
+    max_colwidth: int | None = 50,
     display: bool = True,
     return_tables: bool = False,
 ) -> dict[str, pd.DataFrame] | None:
@@ -224,6 +281,9 @@ def info(
         Input pandas DataFrame to inspect.
     sample_size : int, default 3
         Number of random sample rows to display (capped at the DataFrame length).
+    max_colwidth : int or None, default 50
+        Maximum displayed character width per cell (prevents long lists, dicts,
+        or strings from overflowing the table layout). Pass ``None`` for unlimited.
     display : bool, default True
         If True, render HTML tables in Jupyter/Colab or formatted text in terminals.
     return_tables : bool, default False
@@ -240,7 +300,10 @@ def info(
 
     if dataframe.empty:
         if display:
-            _display_tables([("Warning! Your pandas.DataFrame is empty", dataframe)])
+            _display_tables(
+                [("Warning! Your pandas.DataFrame is empty", dataframe)],
+                max_colwidth=max_colwidth,
+            )
             print(f"\nFor more info about info() visit {REPO_URL}")
         if return_tables:
             return {
@@ -267,7 +330,7 @@ def info(
         sections.append(("Sample of dataframe", sample_df))
 
     if display:
-        _display_tables(sections)
+        _display_tables(sections, max_colwidth=max_colwidth)
 
     if return_tables:
         return {

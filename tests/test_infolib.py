@@ -2,6 +2,7 @@ import io
 import math
 import unittest
 from contextlib import redirect_stdout
+from html.parser import HTMLParser
 
 import numpy as np
 import pandas as pd
@@ -185,6 +186,60 @@ class TestInfolib(unittest.TestCase):
         self.assertIn("<td>portable</td>", rendered)
         self.assertIn("<td>vegetable</td>", rendered)
         self.assertIn("<td>table</td>", rendered)
+        self.assertIn("overflow-x:auto", rendered)
+        self.assertIn("max-width:100%", rendered)
+
+    def test_html_tag_balance_and_max_colwidth_truncation(self):
+        class TagChecker(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack = []
+                self.errors = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag not in ("br", "hr", "img", "input", "col"):
+                    self.stack.append(tag)
+
+            def handle_endtag(self, tag):
+                if not self.stack or self.stack[-1] != tag:
+                    self.errors.append(f"Mismatched </{tag}>")
+                else:
+                    self.stack.pop()
+
+        long_list = list(range(40))
+        long_dict = {f"key_{i}": i for i in range(15)}
+        df = pd.DataFrame(
+            {
+                "<b>hdr</b>": [1, 2, 3],
+                "lists": [long_list, ["</td></table>"], []],
+                "dicts": [long_dict, {"a": "<table>"}, None],
+                "tuples": [tuple(range(30)), ("a", "b"), ("c", "d")],
+            }
+        )
+
+        tables = info(df, display=False, return_tables=True)
+        sections = [(k, v) for k, v in tables.items() if not v.empty]
+
+        # Default max_colwidth=50 truncates huge lists/dicts/tuples
+        html_truncated = _render_html(sections)
+        checker = TagChecker()
+        checker.feed(html_truncated)
+        self.assertEqual(checker.errors, [])
+        self.assertEqual(checker.stack, [])
+        self.assertNotIn("</td></table>", html_truncated)
+        self.assertIn("...", html_truncated)
+        self.assertNotIn("'key_14': 14", html_truncated)
+
+        # max_colwidth=None allows full untruncated rendering when requested
+        html_full = _render_html(sections, max_colwidth=None)
+        self.assertIn("'key_14': 14", html_full)
+
+        # Terminal output also respects max_colwidth
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            info(df, max_colwidth=30)
+        self.assertIn("...", buf.getvalue())
+        self.assertNotIn("'key_14': 14", buf.getvalue())
 
     def test_terminal_text_output(self):
         df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
