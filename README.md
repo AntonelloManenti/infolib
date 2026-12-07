@@ -1,12 +1,12 @@
 # infolib
 #### _Simple and complete statistical overview for a pandas DataFrame_
 
-[![CI](https://github.com/AntonelloManenti/infolib/actions/workflows/ci.yml/badge.svg)](https://github.com/AntonelloManenti/infolib/actions/workflows/ci.yml)
-![Status](https://img.shields.io/badge/status-Production%2FStable-brightgreen)
-[![PyPI](https://img.shields.io/pypi/v/infolib)](https://pypi.org/project/infolib/)
-![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1Ycqt3LSfAa1Vbgifbpu0ukatGLww3i2K?usp=sharing)
+[![CI](https://img.shields.io/github/actions/workflow/status/AntonelloManenti/infolib/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/AntonelloManenti/infolib/actions/workflows/ci.yml)
+[![PyPI - Version](https://img.shields.io/pypi/v/infolib?style=flat&logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/infolib/)
+[![PyPI - Status](https://img.shields.io/pypi/status/infolib?style=flat&label=Status)](https://pypi.org/project/infolib/)
+[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/infolib?style=flat&logo=python&logoColor=white&label=Python)](https://pypi.org/project/infolib/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/144r652pAFODTH_DB9AKTOWyhnaRFXjgZ?usp=sharing)
 
 ## Installation
 
@@ -60,7 +60,7 @@ info(test)
 
 ## Interactive Demo (Google Colab)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1Ycqt3LSfAa1Vbgifbpu0ukatGLww3i2K?usp=sharing)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/144r652pAFODTH_DB9AKTOWyhnaRFXjgZ?usp=sharing)
 
 You can also open or download [demo_infolib.ipynb](demo_infolib.ipynb) directly from this repository.
 
@@ -72,9 +72,10 @@ python -m unittest discover -s tests -v
 
 ## License
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](https://github.com/AntonelloManenti/infolib/blob/main/LICENSE)
 
 ## Contacts
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-gray?style=flat&logo=linkedin&labelColor=blue)](https://www.linkedin.com/in/antonello-manenti/)
-[![Gmail](https://img.shields.io/badge/Gmail-D14836?style=flat&logo=gmail&logoColor=white&labelColor=red&color=gray)](mailto:antonellomanenti@gmail.com)
+[![GitHub](https://img.shields.io/badge/GitHub-AntonelloManenti-181717?style=flat&logo=github&logoColor=white)](https://github.com/AntonelloManenti/infolib)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Antonello%20Manenti-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/antonello-manenti/)
+[![Gmail](https://img.shields.io/badge/Gmail-Email-EA4335?style=flat&logo=gmail&logoColor=white)](mailto:antonellomanenti@gmail.com)
