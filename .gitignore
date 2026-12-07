@@ -2,6 +2,11 @@
 staging.*
 build/
 dist/
-infolib.egg-info/
+*.egg-info/
 *.pypirc
 .ipynb_checkpoints/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/

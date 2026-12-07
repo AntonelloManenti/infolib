@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.3.0
+- Migrated package metadata to `pyproject.toml` and removed legacy `setup.py`, `setup.cfg`, `README.rst`, and the outdated `requirements.txt` freeze file.
+- Removed unused dependencies (`more-itertools`, `psutil`, `regex`, `numpy` direct import) and broken `contacts` console entry point; made `ipython` an optional dependency with text fallback outside Jupyter/Colab.
+- Fixed crashes on DataFrames with fewer than 3 rows, all-NaN non-numeric columns, nullable numeric dtypes (`Int64`/`Float64`), `IntervalDtype`, `MultiIndex`, named indices, and non-string or duplicate column names.
+- Fixed HTML output markup and removed the unsafe `.replace('table', ...)` substitution.
+- Vectorized `min_len`/`max_len` computation ignoring `NaN` values and avoided duplicate `drop_duplicates()` / `value_counts()` calls.
+- Stopped mutating global pandas display options on import; fixed typos (`rows_without_NaN`, `rows_with_NaN`).
+- Added automated unit tests and cleaned up legacy scratch notebooks in `tests/`.

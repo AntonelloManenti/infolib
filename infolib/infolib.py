@@ -1,225 +1,279 @@
+from __future__ import annotations
+
+import html
 import math
-import numpy as np
+from typing import Any, Sequence
+
 import pandas as pd
-pd.set_option('display.max_rows', 999)
-pd.set_option('display.max_colwidth', None)
-from IPython.display import display_html
-from itertools import chain, cycle
-import psutil
-import time
-import re
-from re import search
 
-# infolib
-def info(dataframe): # cambiare in info
+REPO_URL = "https://github.com/AntonelloManenti/infolib"
+_SIZE_UNITS = ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")
 
-    """
-    info(dataframe)
 
-    Parameters:
-    	(dataframe): pandas.DataFrame object
+def _convert_size(size_bytes: int) -> str:
+    if size_bytes <= 0:
+        return "0 B"
+    index = min(int(math.floor(math.log(size_bytes, 1024))), len(_SIZE_UNITS) - 1)
+    power = math.pow(1024, index)
+    scaled = round(size_bytes / power, 2)
+    return f"{scaled} {_SIZE_UNITS[index]}"
 
-    Returns:
-    	pandas.DataFrame stat overview
-    """
 
-    target = "https://github.com/AntonelloManenti/infolib"
+def _safe_round(value: Any, ndigits: int = 3) -> float:
+    if pd.isna(value):
+        return float("nan")
+    return round(float(value), ndigits)
 
-    def convert_size(size_bytes):
-        if size_bytes==0:
-            return "0B"
-        size_name = ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")
-        i = int(math.floor(math.log(size_bytes, 1024)))
-        p = math.pow(1024, i)
-        s = round(size_bytes / p, 2)
-        return "%s %s" % (s, size_name[i])
 
-    def display_side_by_side(*args, titles = cycle([''])):
-        html_str = ''
-        for df, title in zip(args, chain(titles, cycle(['</br>'])) ):
-            html_str+='<th style="text-align:center"><td style="vertical-align:top">'
-            html_str+=f'<h3>{title}</h3>'
-            html_str+=df.to_html().replace('table', 'table style="display:inline"')
-            html_str+='</td></th></br></br>'
-        display_html(html_str, raw=True)
+def _is_numeric_series(series: pd.Series) -> bool:
+    return bool(
+        pd.api.types.is_numeric_dtype(series)
+        and not pd.api.types.is_bool_dtype(series)
+        and not pd.api.types.is_complex_dtype(series)
+    )
+
+
+def _in_notebook() -> bool:
+    try:
+        from IPython import get_ipython
+    except ImportError:
+        return False
+
+    shell = get_ipython()
+    if shell is None:
+        return False
+    return shell.__class__.__name__ in {"ZMQInteractiveShell", "Shell"} or hasattr(
+        shell, "kernel"
+    )
+
+
+def _render_html(sections: Sequence[tuple[str, pd.DataFrame]]) -> str:
+    blocks: list[str] = []
+    with pd.option_context("display.max_rows", 999, "display.max_colwidth", None):
+        for title, df in sections:
+            safe_title = html.escape(str(title))
+            blocks.append(
+                '<div style="display:inline-block; vertical-align:top; margin:0 16px 16px 0;">'
+                f"<h3>{safe_title}</h3>"
+                f"{df.to_html()}"
+                "</div>"
+            )
+    return (
+        '<div style="display:flex; flex-wrap:wrap; align-items:flex-start;">'
+        + "".join(blocks)
+        + "</div>"
+    )
+
+
+def _display_tables(sections: Sequence[tuple[str, pd.DataFrame]]) -> None:
+    if _in_notebook():
+        from IPython.display import display_html
+
+        display_html(_render_html(sections), raw=True)
         return
 
-    if isinstance(dataframe, pd.DataFrame)==False:
-        print(f"This function expects PandasDataframe argument.\n{type(dataframe)} is not a valid argument.\n\nFor more info about info() visit {target}")
+    with pd.option_context("display.max_rows", 999, "display.max_colwidth", None):
+        for title, df in sections:
+            print(f"\n{title}")
+            print(df.to_string())
 
-    else:
-        if dataframe.empty==True:
-            display_side_by_side(dataframe, titles=[f"Warning! Your PandasDataframe is empty"])
-            print(f"\n\nFor more info about info() visit {target}")
+
+def _build_overview(dataframe: pd.DataFrame) -> pd.DataFrame:
+    rows = len(dataframe)
+    rows_with_nan = int(dataframe.isna().any(axis=1).sum())
+    rows_without_nan = rows - rows_with_nan
+
+    try:
+        rows_duplicate: Any = int(dataframe.duplicated().sum())
+        rows_unique: Any = rows - rows_duplicate
+    except TypeError:
+        rows_duplicate = pd.NA
+        rows_unique = pd.NA
+
+    memory_bytes = int(dataframe.memory_usage(deep=True, index=True).sum())
+
+    overview = pd.DataFrame(
+        {
+            "columns": [dataframe.shape[1]],
+            "rows": [rows],
+            "rows_without_NaN": [rows_without_nan],
+            "rows_with_NaN": [rows_with_nan],
+            "rows_duplicate": [rows_duplicate],
+            "rows_unique": [rows_unique],
+            "memory_usage": [_convert_size(memory_bytes)],
+        },
+        index=["dataframe"],
+    )
+    overview.index.name = None
+    return overview
+
+
+def _build_feature_tables(dataframe: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    num_names: list[Any] = []
+    num_data: dict[str, list[Any]] = {
+        "dtypes": [],
+        "not_NaN": [],
+        "NaN": [],
+        "unique": [],
+        "mean": [],
+        "std": [],
+        "min": [],
+        "max": [],
+        "25%": [],
+        "50%": [],
+        "75%": [],
+    }
+
+    cat_names: list[Any] = []
+    cat_data: dict[str, list[Any]] = {
+        "dtypes": [],
+        "not_NaN": [],
+        "NaN": [],
+        "unique": [],
+        "top": [],
+        "freq": [],
+        "min_len": [],
+        "max_len": [],
+    }
+
+    for pos in range(dataframe.shape[1]):
+        col_name = dataframe.columns[pos]
+        series = dataframe.iloc[:, pos]
+        not_nan = int(series.count())
+        nan_count = int(series.isna().sum())
+
+        if _is_numeric_series(series):
+            num_names.append(col_name)
+            num_data["dtypes"].append(series.dtype)
+            num_data["not_NaN"].append(not_nan)
+            num_data["NaN"].append(nan_count)
+            num_data["unique"].append(int(series.nunique()))
+
+            if not_nan == 0:
+                for stat_col in ("mean", "std", "min", "max", "25%", "50%", "75%"):
+                    num_data[stat_col].append(float("nan"))
+            else:
+                num_data["mean"].append(_safe_round(series.mean()))
+                num_data["std"].append(_safe_round(series.std()))
+                num_data["min"].append(_safe_round(series.min()))
+                num_data["max"].append(_safe_round(series.max()))
+                num_data["25%"].append(_safe_round(series.quantile(0.25)))
+                num_data["50%"].append(_safe_round(series.quantile(0.5)))
+                num_data["75%"].append(_safe_round(series.quantile(0.75)))
         else:
+            cat_names.append(col_name)
+            cat_data["dtypes"].append(series.dtype)
+            cat_data["not_NaN"].append(not_nan)
+            cat_data["NaN"].append(nan_count)
+
             try:
-                Df_desc = {'dataset': [], 'columns': [], 'rows': [], 'rows_whitout_NaN': [], 'rows_whit_NaN':[], 'rows_duplicate':[],
-                           'rows_unique':[], 'memory_usage':[]}
+                unique_count: Any = int(series.nunique())
+            except TypeError:
+                unique_count = pd.NA
+            cat_data["unique"].append(unique_count)
 
-                namedf = 'dataframe'
-                Df_desc['dataset'].append(namedf)
+            try:
+                counts = series.value_counts(dropna=True)
+                if counts.empty:
+                    top_val: Any = float("nan")
+                    freq_val: Any = 0
+                else:
+                    top_val = counts.index[0]
+                    freq_val = int(counts.iloc[0])
+            except TypeError:
+                top_val = pd.NA
+                freq_val = pd.NA
 
-                try:
-                    if not isinstance(dataframe.index, pd.MultiIndex):
+            cat_data["top"].append(top_val)
+            cat_data["freq"].append(freq_val)
 
-                        if dataframe.index.name==None and 'index' not in dataframe.columns: # crea index ma se c'è index in un'altra colonna qualsiasi crea level_0 e se c'è già da errore
+            non_null = series.dropna()
+            if non_null.empty:
+                cat_data["min_len"].append(float("nan"))
+                cat_data["max_len"].append(float("nan"))
+            else:
+                lengths = non_null.astype(str).str.len()
+                cat_data["min_len"].append(int(lengths.min()))
+                cat_data["max_len"].append(int(lengths.max()))
 
-                            dataframes = dataframe.reset_index()
-                            dataframes = dataframes.drop('index', axis=1)
+    numerical_df = pd.DataFrame(
+        num_data, index=pd.Index(num_names, tupleize_cols=False)
+    )
+    numerical_df.index.name = None
 
-                        else:
+    categorical_df = pd.DataFrame(
+        cat_data, index=pd.Index(cat_names, tupleize_cols=False)
+    )
+    categorical_df.index.name = None
 
-                            if dataframe.index.name=='index' or 'index' in dataframe.columns: # crea level0 e se c'è level_0 da errore
-                                dataframes = dataframe.rename(columns={'index': 'index_test'})
-                                dataframes = dataframes.reset_index()
-                                dataframes = dataframes.drop('index', axis=1)
-                                dataframes = dataframes.rename(columns={'index_test': 'index'})
-
-                            else: # non crea nulla
-                                dataframes = dataframe.reset_index()
-
-                    if isinstance(dataframe.index, pd.MultiIndex):
-                        dataframes = dataframe.reset_index()
-                        for i in dataframes.columns:
-                            if re.search(r'level_', i):
-                                dataframes.drop(i, axis=1, inplace=True)
-
-                except Exception as e:
-                    print(f'Maybe there are one or more columns named level_ *. You need to change the name of those columns.\n\nFor more info about info() visit {target}')
-                    print(repr(e))
-
-                i = len(dataframes.columns)
-                Df_desc['columns'].append(i)
-
-                i = len(dataframes.index)
-                Df_desc['rows'].append(i)
-
-                i = len(dataframes.index)-len(dataframe.drop_duplicates())
-                Df_desc['rows_duplicate'].append(i)
-
-                i = len(dataframes.index)-(len(dataframe.index)-len(dataframe.drop_duplicates()))
-                Df_desc['rows_unique'].append(i)
-
-                i = len(dataframes.index)-(len(dataframe[dataframe.isna().any(axis=1)].index))
-                Df_desc['rows_whitout_NaN'].append(i)
-
-                i = len(dataframes[dataframes.isna().any(axis=1)].index)
-                Df_desc['rows_whit_NaN'].append(i)
-
-                i = dataframes.memory_usage(deep=True, index=True).sum()
-                i = convert_size(i)
-                Df_desc['memory_usage'].append(i)
-
-                DataFrames = pd.DataFrame.from_dict(Df_desc, orient='columns')
-                DataFrames = DataFrames.set_index('dataset')
-                DataFrames.index.name = None
-
-                Tot_desc_num = {'feature_name': [], 'dtypes': [], 'not_NaN': [], 'NaN': [], 'unique':[],
-                          'mean':[], 'std':[], 'min':[], 'max':[], '25%':[], '50%':[], '75%':[]}
-                Tot_desc_cat = {'feature_name': [], 'dtypes': [], 'not_NaN': [], 'NaN': [], 'unique':[],
-                          'top':[], 'freq':[], 'min_len':[], 'max_len':[]}
+    return numerical_df, categorical_df
 
 
-                for i in dataframes.columns:
+def info(
+    dataframe: pd.DataFrame,
+    *,
+    sample_size: int = 3,
+    display: bool = True,
+    return_tables: bool = False,
+) -> dict[str, pd.DataFrame] | None:
+    """Display a statistical overview of a pandas DataFrame.
 
-                    if search('int', dataframes[i].dtype.name) or search('float', dataframes[i].dtype.name):
+    Parameters
+    ----------
+    dataframe : pd.DataFrame
+        Input pandas DataFrame to inspect.
+    sample_size : int, default 3
+        Number of random sample rows to display (capped at the DataFrame length).
+    display : bool, default True
+        If True, render HTML tables in Jupyter/Colab or formatted text in terminals.
+    return_tables : bool, default False
+        If True, return a dictionary with ``overview``, ``numeric``, ``other``,
+        and ``sample`` DataFrames.
+    """
+    if not isinstance(dataframe, pd.DataFrame):
+        print(
+            "This function expects a pandas.DataFrame argument.\n"
+            f"{type(dataframe)} is not a valid argument.\n\n"
+            f"For more info about info() visit {REPO_URL}"
+        )
+        return None
 
-                        Tot_desc_num['feature_name'].append(i)
+    if dataframe.empty:
+        if display:
+            _display_tables([("Warning! Your pandas.DataFrame is empty", dataframe)])
+            print(f"\nFor more info about info() visit {REPO_URL}")
+        if return_tables:
+            return {
+                "overview": pd.DataFrame(),
+                "numeric": pd.DataFrame(),
+                "other": pd.DataFrame(),
+                "sample": dataframe.copy(),
+            }
+        return None
 
-                        a = dataframes[i].dtypes
-                        Tot_desc_num['dtypes'].append(a)
+    overview_df = _build_overview(dataframe)
+    numerical_df, categorical_df = _build_feature_tables(dataframe)
 
-                        a = dataframes[i].count()
-                        Tot_desc_num['not_NaN'].append(a)
+    effective_sample = min(max(sample_size, 0), len(dataframe))
+    sample_df = dataframe.sample(effective_sample) if effective_sample > 0 else dataframe.iloc[:0]
 
-                        a = dataframes[i].isna().sum()
-                        Tot_desc_num['NaN'].append(a)
+    sections: list[tuple[str, pd.DataFrame]] = [("Overview of dataframe", overview_df)]
+    if not numerical_df.empty:
+        sections.append(("Numeric Features", numerical_df))
+    if not categorical_df.empty:
+        cat_title = "Other Features" if not numerical_df.empty else "Features"
+        sections.append((cat_title, categorical_df))
+    if effective_sample > 0:
+        sections.append(("Sample of dataframe", sample_df))
 
-                        a = dataframes[i].nunique()
-                        Tot_desc_num['unique'].append(a)
+    if display:
+        _display_tables(sections)
 
-                        a = round(dataframes[i].mean(),3)
-                        Tot_desc_num['mean'].append(a)
-
-                        a = round(dataframes[i].std(),3)
-                        Tot_desc_num['std'].append(a)
-
-                        a = round(dataframes[i].min(),3)
-                        Tot_desc_num['min'].append(a)
-
-                        a = round(dataframes[i].max(),3)
-                        Tot_desc_num['max'].append(a)
-
-                        a = round(dataframes[i].quantile(0.25),3)
-                        Tot_desc_num['25%'].append(a)
-
-                        a = round(dataframes[i].quantile(0.5),3)
-                        Tot_desc_num['50%'].append(a)
-
-                        a = round(dataframes[i].quantile(0.75),3)
-                        Tot_desc_num['75%'].append(a)
-
-                    else:
-                        Tot_desc_cat['feature_name'].append(i)
-
-                        a = dataframes[i].dtypes
-                        Tot_desc_cat['dtypes'].append(a)
-
-                        a = dataframes[i].count()
-                        Tot_desc_cat['not_NaN'].append(a)
-
-                        a = dataframes[i].isna().sum()
-                        Tot_desc_cat['NaN'].append(a)
-
-                        a = dataframes[i].nunique()
-                        Tot_desc_cat['unique'].append(a)
-
-                        a = dataframes[i].value_counts().idxmax()
-                        Tot_desc_cat['top'].append(a)
-
-                        a = dataframes[i].value_counts()
-                        a = a.iloc[0]
-                        Tot_desc_cat['freq'].append(a)
-
-                        a = []
-                        for ii in dataframes[i].astype(str):
-                            b = len(ii)
-                            a.append(b)
-                        ma = max(a)
-                        mi = min(a)
-                        Tot_desc_cat['max_len'].append(ma)
-                        Tot_desc_cat['min_len'].append(mi)
-
-                Numerical_Features = pd.DataFrame.from_dict(Tot_desc_num, orient='columns')
-                Numerical_Features = Numerical_Features.set_index('feature_name')
-                Numerical_Features.index.name = None
-
-                Categorical_Features = pd.DataFrame.from_dict(Tot_desc_cat, orient='columns')
-                Categorical_Features = Categorical_Features.set_index('feature_name')
-                Categorical_Features.index.name = None
-
-                Sample = dataframe.sample(3)
-
-                if not DataFrames.empty:
-                    if not Numerical_Features.empty:
-                        if not Categorical_Features.empty:
-                            print()
-                            display_side_by_side(DataFrames, Numerical_Features, Categorical_Features, Sample, titles = [f'Overview of {namedf}','Numeric Features', 'Other Features', f'Sample of {namedf}'])
-
-                if not DataFrames.empty:
-                    if not Numerical_Features.empty:
-                        if Categorical_Features.empty:
-                            print()
-                            display_side_by_side(DataFrames, Numerical_Features, Sample, titles = [f'Overview of {namedf}','Numeric Features', f'Sample of {namedf}'])
-
-                if not DataFrames.empty:
-                    if Numerical_Features.empty:
-                        if not Categorical_Features.empty:
-                            print()
-                            display_side_by_side(DataFrames, Categorical_Features, Sample, titles = [f'Overview of {namedf}', 'Features', f'Sample of {namedf}'])
-
-            except Exception as e:
-                print(repr(e))
-                print(f'For more info about info() visit {target}')
-
-    return
+    if return_tables:
+        return {
+            "overview": overview_df,
+            "numeric": numerical_df,
+            "other": categorical_df,
+            "sample": sample_df,
+        }
+    return None
